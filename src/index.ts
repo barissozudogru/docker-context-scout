@@ -98,12 +98,12 @@ const EXCLUDABLE_PATTERNS: Array<{ pattern: string; matchers: RegExp[]; reason: 
   },
   {
     pattern: '**/*.test.*',
-    matchers: [/\.test\.[jt]sx?$/],
+    matchers: [/\.test\.[^/]*$/],
     reason: 'Test files are not needed in production images',
   },
   {
     pattern: '**/*.spec.*',
-    matchers: [/\.spec\.[jt]sx?$/],
+    matchers: [/\.spec\.[^/]*$/],
     reason: 'Spec files are not needed in production images',
   },
   {

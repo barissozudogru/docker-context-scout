@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and 
 
 ### Fixed
 - Normalize dot segments in `.dockerignore` patterns before matching.
+- Detect test and spec files with any extension, including an empty suffix.
 
 ## [0.4.0] - 2026-08-19
 

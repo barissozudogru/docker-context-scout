@@ -78,6 +78,7 @@ test("matchers actually match the paths their rule is named for", () => {
     ["**/.venv", "backend/.venv/lib/python3.12/site-packages/x.py"],
     ["**/*.md", "docs/deep/guide.md"],
     ["**/*.test.*", "src/deep/thing.test.ts"],
+    ["**/*.spec.*", "src/deep/thing.spec.py"],
     ["**/__tests__", "src/__tests__/thing.js"],
     [".git", ".git/objects/ab/cdef"],
     ["dist", "dist/index.js"],
