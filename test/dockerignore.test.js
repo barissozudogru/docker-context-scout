@@ -182,6 +182,19 @@ test("the markdown suggestion respects case-sensitive Docker matching", (t) => {
   assert.ok(!result.suggestedRules.some((r) => r.pattern === "**/*.md"));
 });
 
+test("test-file suggestions cover all emitted wildcard suffixes", (t) => {
+  const result = analyzeTree(t, null, {
+    "tests/parser.test.py": "p".repeat(13),
+    "tests/parser.test.": "t".repeat(11),
+    "tests/parser.spec.py": "s".repeat(17),
+    "tests/parser.spec.": "e".repeat(19),
+  });
+
+  const savings = new Map(result.suggestedRules.map((rule) => [rule.pattern, rule.estimatedSavingsBytes]));
+  assert.equal(savings.get("**/*.test.*"), 24);
+  assert.equal(savings.get("**/*.spec.*"), 36);
+});
+
 test("the recursive suggestion is not repeated once the recursive rule exists", (t) => {
   const result = analyzeTree(t, "**/node_modules\n", NESTED_TREE);
 
