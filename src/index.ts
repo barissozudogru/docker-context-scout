@@ -23,12 +23,12 @@ const EXCLUDABLE_PATTERNS: Array<{ pattern: string; matchers: RegExp[]; reason: 
   },
   {
     pattern: '**/node_modules',
-    matchers: [/node_modules(\/|$)/],
+    matchers: [/(^|\/)node_modules(\/|$)/],
     reason: 'Dependencies are reinstalled during build via npm/yarn/pnpm install',
   },
   {
     pattern: '**/__pycache__',
-    matchers: [/__pycache__(\/|$)/],
+    matchers: [/(^|\/)__pycache__(\/|$)/],
     reason: 'Python bytecode cache is regenerated at runtime',
   },
   {
@@ -93,7 +93,7 @@ const EXCLUDABLE_PATTERNS: Array<{ pattern: string; matchers: RegExp[]; reason: 
   },
   {
     pattern: '**/__tests__',
-    matchers: [/__tests__(\/|$)/],
+    matchers: [/(^|\/)__tests__(\/|$)/],
     reason: 'Test directories are not needed in production images',
   },
   {
@@ -163,12 +163,12 @@ const EXCLUDABLE_PATTERNS: Array<{ pattern: string; matchers: RegExp[]; reason: 
   },
   {
     pattern: '**/.DS_Store',
-    matchers: [/\.DS_Store$/],
+    matchers: [/(^|\/)\.DS_Store$/],
     reason: 'macOS metadata files are irrelevant in Linux containers',
   },
   {
     pattern: '**/Thumbs.db',
-    matchers: [/Thumbs\.db$/],
+    matchers: [/(^|\/)Thumbs\.db$/],
     reason: 'Windows thumbnail cache files are irrelevant in Linux containers',
   },
   {

@@ -402,3 +402,17 @@ test("root-only suggestions do not match nested entries", (t) => {
   assert.ok(!result.suggestedRules.some((rule) => rule.pattern === "dist"));
   assert.ok(result.suggestedRules.some((rule) => rule.pattern === "**/node_modules"));
 });
+
+test("recursive directory and basename suggestions stay on segment boundaries", (t) => {
+  const result = analyzeTree(t, null, {
+    "my_node_modules/pkg.js": "a".repeat(10),
+    "old__pycache__/mod.py": "b".repeat(11),
+    "legacy__tests__/helper.js": "c".repeat(12),
+    "backup.DS_Store": "d".repeat(13),
+    "oldThumbs.db": "e".repeat(14),
+  });
+
+  assert.deepEqual(result.suggestedRules, []);
+  assert.equal(result.estimatedReducedSizeBytes, result.totalSizeBytes);
+  assert.equal(result.reductionPercentage, 0);
+});
