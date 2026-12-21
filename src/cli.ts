@@ -200,6 +200,14 @@ function main(): void {
   const fixMode = args.includes('--fix');
   const thresholdBytes = parseThreshold(args);
 
+  const supportedOptions = new Set(['--fix', '--json', '--threshold']);
+  for (const arg of args) {
+    if (arg.startsWith('-') && !supportedOptions.has(arg)) {
+      console.error(`Error: unknown option "${arg}".`);
+      process.exit(1);
+    }
+  }
+
   const positional = args.filter(
     (a, i) =>
       !a.startsWith('-') &&

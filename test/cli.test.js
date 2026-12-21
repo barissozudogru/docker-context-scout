@@ -22,6 +22,28 @@ test("threshold rejects a numeric prefix followed by invalid characters", () => 
   assert.match(result.stderr, /invalid threshold value/);
 });
 
+test("rejects unknown options while accepting documented options and paths", () => {
+  const cliPath = path.resolve("dist/cli.js");
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
+  try {
+    const typo = spawnSync(process.execPath, [cliPath, "--fixx", "--json"], { cwd, encoding: "utf8" });
+    assert.equal(typo.status, 1);
+    assert.match(typo.stderr, /unknown option "--fixx"/);
+    assert.equal(typo.stdout, "");
+
+    const invalid = spawnSync(process.execPath, [cliPath, "--thresold", "10"], { cwd, encoding: "utf8" });
+    assert.equal(invalid.status, 1);
+    assert.match(invalid.stderr, /unknown option "--thresold"/);
+    assert.equal(invalid.stdout, "");
+
+    const valid = spawnSync(process.execPath, [cliPath, cwd, "--threshold", "10", "--json"], { encoding: "utf8" });
+    assert.equal(valid.status, 0, valid.stderr);
+    assert.equal(JSON.parse(valid.stdout).analyzedPath, cwd);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test("rejects multiple analysis paths instead of silently ignoring the extra paths", () => {
   const cliPath = path.resolve("dist/cli.js");
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
