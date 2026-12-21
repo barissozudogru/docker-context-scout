@@ -192,10 +192,13 @@ function stripInlineComment(line: string): string {
   return line;
 }
 
+type SegmentMatcher = RegExp | '**';
+
 interface CompiledRule {
   original: string;
   isNegative: boolean;
   regex: RegExp;
+  segmentMatchers: SegmentMatcher[];
 }
 
 function readDockerignore(dirPath: string): { rules: CompiledRule[]; all: string[] } {
@@ -214,18 +217,41 @@ function readDockerignore(dirPath: string): { rules: CompiledRule[]; all: string
   const rules: CompiledRule[] = lines.map((l) => {
     const isNegative = l.startsWith('!');
     const pattern = isNegative ? l.slice(1) : l;
+    const { regex, segmentMatchers } = compileDockerignorePattern(pattern);
     return {
       original: l,
       isNegative,
-      regex: dockerignoreGlobToRegex(pattern)
+      regex,
+      segmentMatchers,
     };
   });
 
   return { rules, all: lines };
 }
 
+function segmentToRegexStr(segment: string): string {
+  let reStr = '';
+  let i = 0;
+  while (i < segment.length) {
+    if (segment[i] === '*') {
+      // '*' never crosses a '/', and neither do the double stars inside a
+      // segment such as 'a**b'; only a whole '**' segment spans directories.
+      reStr += '[^/]*';
+      i++;
+    } else if (segment[i] === '?') {
+      reStr += '[^/]';
+      i++;
+    } else {
+      // Escape regex metacharacters
+      reStr += segment[i].replace(/[.+^${}()|[\]\\]/g, '\\$&');
+      i++;
+    }
+  }
+  return reStr;
+}
+
 /**
- * Convert a single .dockerignore glob rule into a RegExp.
+ * Convert a single .dockerignore glob rule into a RegExp and per-segment matchers.
  * Docker's glob semantics:
  *   - Matching happens against the path relative to the context root. Leading
  *     and trailing slashes are disregarded, and a slash-free rule such as
@@ -234,13 +260,16 @@ function readDockerignore(dirPath: string): { rules: CompiledRule[]; all: string
  *   - '**' as a whole path segment matches any number of directories, zero included
  *   - '?' matches a single non-separator character
  */
-function dockerignoreGlobToRegex(rule: string): RegExp {
+function compileDockerignorePattern(rule: string): {
+  regex: RegExp;
+  segmentMatchers: SegmentMatcher[];
+} {
   // Docker preprocesses patterns with filepath.Clean, so equivalent forms
   // such as `./dist` and `dist/../dist` must match the same context paths.
   const cleaned = path.posix.normalize(rule.replace(/\\/g, '/'));
   if (cleaned === '.') {
     // Docker treats a lone `.` as a no-op pattern.
-    return /a^/;
+    return { regex: /a^/, segmentMatchers: [] };
   }
 
   const normalized = cleaned.replace(/\/+$/, '');
@@ -256,10 +285,12 @@ function dockerignoreGlobToRegex(rule: string): RegExp {
   // A lone '**' matches the whole tree, which the segment loop below cannot
   // express because it only ever matches complete path segments.
   if (segments.length === 1 && segments[0] === '**') {
-    return /^.*$/;
+    return { regex: /^.*$/, segmentMatchers: ['**'] };
   }
 
   let reStr = '';
+  const segmentMatchers: SegmentMatcher[] = [];
+
   segments.forEach((segment, index) => {
     // A segment in the middle of the rule is glued to the one before it by a
     // separator. The one exception follows a '**', which has already swallowed
@@ -273,43 +304,100 @@ function dockerignoreGlobToRegex(rule: string): RegExp {
       // A whole '**' segment matches zero or more directories, so '**/foo'
       // hits both 'foo' and 'a/b/foo'.
       reStr += '(?:[^/]+/)*';
+      segmentMatchers.push('**');
       return;
     }
 
-    let i = 0;
-    while (i < segment.length) {
-      if (segment[i] === '*') {
-        // '*' never crosses a '/', and neither do the double stars inside a
-        // segment such as 'a**b'; only a whole '**' segment spans directories.
-        reStr += '[^/]*';
-        i++;
-      } else if (segment[i] === '?') {
-        reStr += '[^/]';
-        i++;
-      } else {
-        // Escape regex metacharacters
-        reStr += segment[i].replace(/[.+^${}()|[\]\\]/g, '\\$&');
-        i++;
-      }
-    }
+    const segReStr = segmentToRegexStr(segment);
+    reStr += segReStr;
+    segmentMatchers.push(new RegExp(`^${segReStr}$`, 'u'));
   });
 
-  return new RegExp(`^${reStr}(/.*)?$`, 'u');
+  return { regex: new RegExp(`^${reStr}(/.*)?$`, 'u'), segmentMatchers };
 }
 
-function matchesDockerignore(
+function evaluateDockerignore(
   relPath: string,
   rules: CompiledRule[]
-): boolean {
-  let matched = false;
+): { ignored: boolean; lastMatchIndex: number } {
+  let ignored = false;
+  let lastMatchIndex = -1;
 
-  for (const rule of rules) {
-    if (rule.regex.test(relPath)) {
-      matched = !rule.isNegative;
+  for (let i = 0; i < rules.length; i++) {
+    if (rules[i].regex.test(relPath)) {
+      ignored = !rules[i].isNegative;
+      lastMatchIndex = i;
     }
   }
 
-  return matched;
+  return { ignored, lastMatchIndex };
+}
+
+function canSegmentMatchersMatchDescendant(
+  segmentMatchers: SegmentMatcher[],
+  dirSegments: string[]
+): boolean {
+  const m = segmentMatchers.length;
+  if (m === 0) {
+    return false;
+  }
+
+  let reachable = new Array<boolean>(m + 1).fill(false);
+  reachable[0] = true;
+  for (let j = 1; j <= m; j++) {
+    if (segmentMatchers[j - 1] === '**') {
+      reachable[j] = reachable[j - 1];
+    }
+  }
+
+  for (const dirSeg of dirSegments) {
+    const next = new Array<boolean>(m + 1).fill(false);
+    let anyReachable = false;
+
+    for (let j = 0; j < m; j++) {
+      if (!reachable[j]) continue;
+
+      const matcher = segmentMatchers[j];
+      if (matcher === '**') {
+        next[j] = true;
+        anyReachable = true;
+      } else if (matcher.test(dirSeg)) {
+        next[j + 1] = true;
+        anyReachable = true;
+      }
+    }
+
+    if (!anyReachable) {
+      return false;
+    }
+
+    for (let j = 0; j < m; j++) {
+      if (next[j] && segmentMatchers[j] === '**') {
+        next[j + 1] = true;
+      }
+    }
+
+    reachable = next;
+  }
+
+  return reachable.some(Boolean);
+}
+
+function hasNegatedDescendantRule(
+  relPath: string,
+  rules: CompiledRule[],
+  startIndex: number
+): boolean {
+  let dirSegments: string[] | null = null;
+  for (let i = startIndex; i < rules.length; i++) {
+    const rule = rules[i];
+    if (!rule.isNegative) continue;
+    dirSegments ??= relPath.split('/');
+    if (canSegmentMatchersMatchDescendant(rule.segmentMatchers, dirSegments)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function walkDirectory(
@@ -327,7 +415,16 @@ function walkDirectory(
     const relPath = path.relative(rootPath, fullPath).replace(/\\/g, '/');
 
     const isBuildControlFile = relPath === 'Dockerfile' || relPath === '.dockerignore';
-    if (!isBuildControlFile && matchesDockerignore(relPath, rules)) {
+    const { ignored, lastMatchIndex } = isBuildControlFile
+      ? { ignored: false, lastMatchIndex: -1 }
+      : evaluateDockerignore(relPath, rules);
+
+    // An ignored directory must still be walked when a later negation rule
+    // can match one of its descendants.
+    if (
+      ignored &&
+      (!item.isDirectory() || !hasNegatedDescendantRule(relPath, rules, lastMatchIndex + 1))
+    ) {
       continue;
     }
 
@@ -357,8 +454,12 @@ function walkDirectory(
       entries.push({ path: relPath, size: 0, isDirectory: true });
       const childSize = walkDirectory(fullPath, rootPath, rules, entries, visitedInodes);
       visitedInodes.delete(stat.ino);
-      entries[entryIndex].size = childSize;
-      directorySize += childSize;
+      if (ignored && entries.length === entryIndex + 1) {
+        entries.pop();
+      } else {
+        entries[entryIndex].size = childSize;
+        directorySize += childSize;
+      }
     } else if (item.isFile()) {
       const stat = fs.statSync(fullPath);
       entries.push({ path: relPath, size: stat.size, isDirectory: false });
