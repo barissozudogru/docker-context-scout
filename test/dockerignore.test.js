@@ -416,3 +416,68 @@ test("recursive directory and basename suggestions stay on segment boundaries", 
   assert.equal(result.estimatedReducedSizeBytes, result.totalSizeBytes);
   assert.equal(result.reductionPercentage, 0);
 });
+
+test("later negation rules re-include nested paths inside ignored directories", (t) => {
+  const dockerignore = "*\n!src/app.js\n";
+  const result = analyzeTree(t, dockerignore, {
+    "src/app.js": "A".repeat(12),
+    "src/ignored.js": "I".repeat(50),
+    "dist/output.bin": "D".repeat(80),
+  });
+
+  assert.equal(result.fileCount, 2);
+  assert.equal(result.totalSizeBytes, dockerignore.length + 12);
+  assert.ok(result.topOffenders.some((entry) => entry.path === "src/app.js"));
+  assert.ok(!result.topOffenders.some((entry) => entry.path === "src/ignored.js"));
+  assert.ok(!result.topOffenders.some((entry) => entry.path === "dist"));
+});
+
+test("negation inside an explicitly ignored directory re-includes matching descendants", (t) => {
+  const dockerignore = "dist\n!dist/keep.txt\n";
+  const result = analyzeTree(t, dockerignore, {
+    "dist/keep.txt": "K".repeat(15),
+    "dist/drop.txt": "X".repeat(40),
+    "dist/sub/deep.txt": "Y".repeat(60),
+  });
+
+  assert.equal(result.fileCount, 2);
+  assert.equal(result.totalSizeBytes, dockerignore.length + 15);
+  assert.ok(result.topOffenders.some((entry) => entry.path === "dist/keep.txt"));
+  assert.ok(!result.topOffenders.some((entry) => entry.path === "dist/drop.txt"));
+});
+
+test("recursive negation descends only into directories that can match it", (t) => {
+  const dockerignore = "*\n!src/**/keep.txt\n";
+  const result = analyzeTree(t, dockerignore, {
+    "src/a/b/keep.txt": "K".repeat(18),
+    "src/a/b/drop.txt": "D".repeat(30),
+    "other/keep.txt": "O".repeat(25),
+  });
+
+  assert.equal(result.fileCount, 2);
+  assert.equal(result.totalSizeBytes, dockerignore.length + 18);
+  assert.ok(result.topOffenders.some((entry) => entry.path === "src/a/b/keep.txt"));
+  assert.ok(!result.topOffenders.some((entry) => entry.path === "other/keep.txt"));
+});
+
+test("negation before a wildcard does not re-include nested paths", (t) => {
+  const dockerignore = "!src/app.js\n*\n";
+  const result = analyzeTree(t, dockerignore, {
+    "src/app.js": "A".repeat(12),
+  });
+
+  assert.equal(result.fileCount, 1);
+  assert.equal(result.totalSizeBytes, dockerignore.length);
+  assert.deepEqual(result.topOffenders.map((entry) => entry.path), [".dockerignore"]);
+});
+
+test("ignored directory with unmatched negation is not reported as an offender", (t) => {
+  const dockerignore = "*\n!src/missing.js\n";
+  const result = analyzeTree(t, dockerignore, {
+    "src/drop.txt": "D".repeat(20),
+  });
+
+  assert.equal(result.fileCount, 1);
+  assert.equal(result.totalSizeBytes, dockerignore.length);
+  assert.deepEqual(result.topOffenders.map((entry) => entry.path), [".dockerignore"]);
+});
