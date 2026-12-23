@@ -121,6 +121,19 @@ test("default report shows all retained top offenders", () => {
   }
 });
 
+test("empty default report says no items were found without a threshold", () => {
+  const cliPath = path.resolve("dist/cli.js");
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
+  try {
+    const result = spawnSync(process.execPath, [cliPath, cwd], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /No items found\./);
+    assert.doesNotMatch(result.stdout, /No items above 0 B\./);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test("threshold only shows entries strictly above the configured size", () => {
   const cliPath = path.resolve("dist/cli.js");
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
