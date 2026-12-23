@@ -563,6 +563,15 @@ export function analyze(targetPath: string): AnalysisResult {
     for (const entry of matchingEntries) {
       if (!entry.isDirectory) coveredFiles.add(entry.path);
     }
+    if (matchedDirSet.size > 0) {
+      // Root-anchored rules only inspect top-level entries, so descendants of
+      // matched directories must be recorded explicitly for aggregate savings.
+      for (const entry of entries) {
+        if (!entry.isDirectory && hasMatchedDirectoryAncestor(entry.path)) {
+          coveredFiles.add(entry.path);
+        }
+      }
+    }
 
     suggestedRules.push({
       pattern: def.pattern,

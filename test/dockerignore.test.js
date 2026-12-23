@@ -481,3 +481,41 @@ test("ignored directory with unmatched negation is not reported as an offender",
   assert.equal(result.totalSizeBytes, dockerignore.length);
   assert.deepEqual(result.topOffenders.map((entry) => entry.path), [".dockerignore"]);
 });
+
+test("root-anchored directory suggestions count toward aggregate savings", (t) => {
+  const result = analyzeTree(t, null, {
+    "dist/bundle.js": "B".repeat(500),
+    ".git/objects/pack.idx": "G".repeat(400),
+    "src/app.js": "A".repeat(100),
+  });
+
+  assert.deepEqual(
+    result.suggestedRules.map((rule) => [rule.pattern, rule.estimatedSavingsBytes]),
+    [
+      ["dist", 500],
+      [".git", 400],
+    ]
+  );
+  assert.equal(result.totalSizeBytes, 1000);
+  assert.equal(result.estimatedReducedSizeBytes, 100);
+  assert.equal(result.reductionPercentage, 90);
+});
+
+test("overlapping file rule inside a root-anchored directory does not double-count aggregate savings", (t) => {
+  const result = analyzeTree(t, null, {
+    "dist/bundle.test.js": "T".repeat(800),
+    "dist/bundle.js": "B".repeat(100),
+    "src/app.js": "A".repeat(100),
+  });
+
+  assert.deepEqual(
+    result.suggestedRules.map((rule) => [rule.pattern, rule.estimatedSavingsBytes]),
+    [
+      ["dist", 900],
+      ["**/*.test.*", 800],
+    ]
+  );
+  assert.equal(result.totalSizeBytes, 1000);
+  assert.equal(result.estimatedReducedSizeBytes, 100);
+  assert.equal(result.reductionPercentage, 90);
+});
