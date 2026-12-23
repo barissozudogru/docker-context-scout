@@ -188,6 +188,16 @@ function parseThreshold(args: string[]): number {
   return bytes;
 }
 
+function exitWithError(err: unknown, jsonMode: boolean): never {
+  const message = err instanceof Error ? err.message : String(err);
+  if (jsonMode) {
+    console.error(JSON.stringify({ error: message }));
+  } else {
+    console.error(`Error: ${message}`);
+  }
+  process.exit(1);
+}
+
 function main(): void {
   const args = process.argv.slice(2);
 
@@ -228,13 +238,7 @@ function main(): void {
   try {
     result = analyze(targetPath);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (jsonMode) {
-      console.error(JSON.stringify({ error: message }));
-    } else {
-      console.error(`Error: ${message}`);
-    }
-    process.exit(1);
+    exitWithError(err, jsonMode);
   }
 
   if (jsonMode) {
@@ -244,7 +248,11 @@ function main(): void {
   }
 
   if (fixMode) {
-    applyFix(targetPath, result);
+    try {
+      applyFix(targetPath, result);
+    } catch (err) {
+      exitWithError(err, jsonMode);
+    }
   }
 }
 

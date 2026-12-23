@@ -229,3 +229,68 @@ test("pretty output reports existing empty or comment-only .dockerignore as 0 ex
   }
 });
 
+test("fix mode formats .dockerignore write errors cleanly in text and json modes", (t) => {
+  if (process.platform === "win32" || process.getuid?.() === 0) {
+    t.skip("POSIX write permissions are not enforced on Windows or as root");
+    return;
+  }
+
+  const cliPath = path.resolve("dist/cli.js");
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
+  const readOnlyDir = path.join(cwd, "readonly-dir");
+  const readOnlyFileDir = path.join(cwd, "readonly-file");
+
+  t.after(() => {
+    if (fs.existsSync(readOnlyDir)) {
+      fs.chmodSync(readOnlyDir, 0o755);
+    }
+    const dockerignoreFile = path.join(readOnlyFileDir, ".dockerignore");
+    if (fs.existsSync(dockerignoreFile)) {
+      fs.chmodSync(dockerignoreFile, 0o644);
+    }
+    fs.rmSync(cwd, { recursive: true, force: true });
+  });
+
+  // Case 1: writeFileSync failure in a read-only directory
+  fs.mkdirSync(path.join(readOnlyDir, ".git"), { recursive: true });
+  fs.writeFileSync(path.join(readOnlyDir, ".git", "HEAD"), "ref: refs/heads/main\n");
+  fs.chmodSync(readOnlyDir, 0o555);
+
+  const textWriteFail = spawnSync(process.execPath, [cliPath, readOnlyDir, "--fix"], {
+    encoding: "utf8",
+  });
+  assert.equal(textWriteFail.status, 1);
+  assert.match(textWriteFail.stderr, /^Error: EACCES: permission denied/m);
+  assert.doesNotMatch(textWriteFail.stderr, /at Object\.writeFileSync|at Module\.writeFileSync/);
+
+  const jsonWriteFail = spawnSync(process.execPath, [cliPath, readOnlyDir, "--json", "--fix"], {
+    encoding: "utf8",
+  });
+  assert.equal(jsonWriteFail.status, 1);
+  assert.equal(typeof JSON.parse(jsonWriteFail.stdout), "object");
+  const parsedWriteErr = JSON.parse(jsonWriteFail.stderr);
+  assert.match(parsedWriteErr.error, /EACCES: permission denied/);
+
+  // Case 2: appendFileSync failure on a read-only .dockerignore file
+  fs.mkdirSync(path.join(readOnlyFileDir, ".git"), { recursive: true });
+  fs.writeFileSync(path.join(readOnlyFileDir, ".git", "HEAD"), "ref: refs/heads/main\n");
+  const dockerignorePath = path.join(readOnlyFileDir, ".dockerignore");
+  fs.writeFileSync(dockerignorePath, "# existing\n");
+  fs.chmodSync(dockerignorePath, 0o444);
+
+  const textAppendFail = spawnSync(process.execPath, [cliPath, readOnlyFileDir, "--fix"], {
+    encoding: "utf8",
+  });
+  assert.equal(textAppendFail.status, 1);
+  assert.match(textAppendFail.stderr, /^Error: EACCES: permission denied/m);
+  assert.doesNotMatch(textAppendFail.stderr, /at Object\.writeFileSync|at Module\.writeFileSync/);
+
+  const jsonAppendFail = spawnSync(process.execPath, [cliPath, readOnlyFileDir, "--json", "--fix"], {
+    encoding: "utf8",
+  });
+  assert.equal(jsonAppendFail.status, 1);
+  assert.equal(typeof JSON.parse(jsonAppendFail.stdout), "object");
+  const parsedAppendErr = JSON.parse(jsonAppendFail.stderr);
+  assert.match(parsedAppendErr.error, /EACCES: permission denied/);
+});
+
