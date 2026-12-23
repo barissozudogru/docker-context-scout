@@ -89,7 +89,9 @@ function printPretty(result: AnalysisResult, thresholdBytes: number, thresholdEn
     : result.topOffenders;
 
   if (filtered.length === 0) {
-    console.log(c.dim(`  No items above ${formatBytes(thresholdBytes)}.`));
+    console.log(c.dim(thresholdEnabled
+      ? `  No items above ${formatBytes(thresholdBytes)}.`
+      : '  No items found.'));
   } else {
     for (const entry of filtered) {
       const type = entry.isDirectory ? 'dir ' : 'file';
