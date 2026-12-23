@@ -74,7 +74,10 @@ function printPretty(result: AnalysisResult, thresholdBytes: number, thresholdEn
     console.log(`  ${c.yellow('Note: No Dockerfile found in the analyzed directory.')}`);
   }
 
-  if (result.existingDockerignoreRules.length > 0) {
+  const dockerignoreFound =
+    result.existingDockerignoreRules.length > 0 ||
+    fs.existsSync(path.join(result.analyzedPath, '.dockerignore'));
+  if (dockerignoreFound) {
     console.log(`  .dockerignore: ${result.existingDockerignoreRules.length} existing rules`);
   } else {
     console.log('  .dockerignore: not found');

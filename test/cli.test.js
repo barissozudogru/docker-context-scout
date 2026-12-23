@@ -205,3 +205,27 @@ test("json mode combined with fix outputs parseable JSON on stdout and status on
   }
 });
 
+test("pretty output reports existing empty or comment-only .dockerignore as 0 existing rules", () => {
+  const cliPath = path.resolve("dist/cli.js");
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
+  try {
+    const absent = spawnSync(process.execPath, [cliPath, cwd], { encoding: "utf8" });
+    assert.equal(absent.status, 0, absent.stderr);
+    assert.match(absent.stdout, /\.dockerignore: not found/);
+
+    fs.writeFileSync(path.join(cwd, ".dockerignore"), "");
+    const empty = spawnSync(process.execPath, [cliPath, cwd], { encoding: "utf8" });
+    assert.equal(empty.status, 0, empty.stderr);
+    assert.match(empty.stdout, /\.dockerignore: 0 existing rules/);
+    assert.doesNotMatch(empty.stdout, /\.dockerignore: not found/);
+
+    fs.writeFileSync(path.join(cwd, ".dockerignore"), "# comment only\n\n   \n# another comment\n");
+    const commentOnly = spawnSync(process.execPath, [cliPath, cwd], { encoding: "utf8" });
+    assert.equal(commentOnly.status, 0, commentOnly.stderr);
+    assert.match(commentOnly.stdout, /\.dockerignore: 0 existing rules/);
+    assert.doesNotMatch(commentOnly.stdout, /\.dockerignore: not found/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
