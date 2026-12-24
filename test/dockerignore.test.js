@@ -293,6 +293,16 @@ test("a lone '**' excludes regular files but keeps Docker build control files", 
   assert.deepEqual(result.topOffenders.map((entry) => entry.path), [".dockerignore"]);
 });
 
+test("a lone '**' matches paths containing newline characters", (t) => {
+  const result = analyzeTree(t, "**\n", {
+    ["line\nbreak.txt"]: "payload",
+  });
+
+  assert.equal(result.fileCount, 1);
+  assert.equal(result.totalSizeBytes, "**\n".length);
+  assert.deepEqual(result.topOffenders.map((entry) => entry.path), [".dockerignore"]);
+});
+
 test("inaccessible directories bubble up permission errors", (t) => {
   if (process.platform === "win32") {
     t.skip("POSIX permissions are not enforced on Windows");
