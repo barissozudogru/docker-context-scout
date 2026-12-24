@@ -121,6 +121,21 @@ test("default report shows all retained top offenders", () => {
   }
 });
 
+test("pretty output labels powers of 1024 with binary byte units", () => {
+  const cliPath = path.resolve("dist/cli.js");
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
+  try {
+    fs.writeFileSync(path.join(cwd, "one-kib.bin"), Buffer.alloc(1024));
+
+    const result = spawnSync(process.execPath, [cliPath, cwd], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Total size:\s+1\.0 KiB/);
+    assert.match(result.stdout, /one-kib\.bin\s+1\.0 KiB/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test("empty default report says no items were found without a threshold", () => {
   const cliPath = path.resolve("dist/cli.js");
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
