@@ -216,6 +216,9 @@ function readDockerignore(dirPath: string): { rules: CompiledRule[]; all: string
 
   const rules: CompiledRule[] = lines.map((l) => {
     const isNegative = l.startsWith('!');
+    if (isNegative && l.length === 1) {
+      throw new Error('Invalid .dockerignore pattern: "!" has no pattern after negation');
+    }
     const pattern = isNegative ? l.slice(1) : l;
     const { regex, segmentMatchers } = compileDockerignorePattern(pattern);
     return {
