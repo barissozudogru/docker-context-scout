@@ -136,6 +136,38 @@ test("pretty output labels powers of 1024 with binary byte units", () => {
   }
 });
 
+test("pretty output promotes rounded values at binary unit boundaries", () => {
+  const cliPath = path.resolve("dist/cli.js");
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
+  try {
+    fs.writeFileSync(path.join(cwd, "near-mib.bin"), Buffer.alloc(1024 * 1024 - 1));
+
+    const result = spawnSync(process.execPath, [cliPath, cwd], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Total size:\s+1\.00 MiB/);
+    assert.match(result.stdout, /near-mib\.bin\s+1\.00 MiB/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("pretty output promotes values rounded to GiB", () => {
+  const cliPath = path.resolve("dist/cli.js");
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));
+  try {
+    const file = fs.openSync(path.join(cwd, "near-gib.bin"), "w");
+    fs.ftruncateSync(file, 1024 * 1024 * 1024 - 1);
+    fs.closeSync(file);
+
+    const result = spawnSync(process.execPath, [cliPath, cwd], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Total size:\s+1\.00 GiB/);
+    assert.match(result.stdout, /near-gib\.bin\s+1\.00 GiB/);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test("empty default report says no items were found without a threshold", () => {
   const cliPath = path.resolve("dist/cli.js");
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "docker-context-scout-test-"));

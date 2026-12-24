@@ -22,10 +22,12 @@ const c = {
 };
 
 function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024 * 1024) {
+  const roundedMiB = Number((bytes / 1024 / 1024).toFixed(2));
+  const roundedKiB = Number((bytes / 1024).toFixed(1));
+  if (bytes >= 1024 * 1024 * 1024 || roundedMiB >= 1024) {
     return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GiB`;
   }
-  if (bytes >= 1024 * 1024) {
+  if (bytes >= 1024 * 1024 || roundedKiB >= 1024) {
     return `${(bytes / 1024 / 1024).toFixed(2)} MiB`;
   }
   if (bytes >= 1024) {
