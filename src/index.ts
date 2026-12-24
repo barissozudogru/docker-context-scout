@@ -419,12 +419,10 @@ function walkDirectory(
       ? { ignored: false, lastMatchIndex: -1 }
       : evaluateDockerignore(relPath, rules);
 
-    // An ignored directory must still be walked when a later negation rule
-    // can match one of its descendants.
-    if (
-      ignored &&
-      (!item.isDirectory() || !hasNegatedDescendantRule(relPath, rules, lastMatchIndex + 1))
-    ) {
+    // Docker does not re-include a path beneath an excluded parent directory.
+    // A later negation can restore the directory itself, which is reflected by
+    // `ignored` being false before we reach this branch.
+    if (ignored) {
       continue;
     }
 
