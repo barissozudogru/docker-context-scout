@@ -285,7 +285,7 @@ function compileDockerignorePattern(rule: string): {
   // A lone '**' matches the whole tree, which the segment loop below cannot
   // express because it only ever matches complete path segments.
   if (segments.length === 1 && segments[0] === '**') {
-    return { regex: /^.*$/, segmentMatchers: ['**'] };
+    return { regex: /^[\s\S]*$/, segmentMatchers: ['**'] };
   }
 
   let reStr = '';
@@ -313,7 +313,7 @@ function compileDockerignorePattern(rule: string): {
     segmentMatchers.push(new RegExp(`^${segReStr}$`, 'u'));
   });
 
-  return { regex: new RegExp(`^${reStr}(/.*)?$`, 'u'), segmentMatchers };
+  return { regex: new RegExp(`^${reStr}(/[\\s\\S]*)?$`, 'u'), segmentMatchers };
 }
 
 function evaluateDockerignore(
