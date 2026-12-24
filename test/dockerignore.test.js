@@ -316,7 +316,7 @@ test("inaccessible directories bubble up permission errors", (t) => {
   );
 });
 
-test("broken symlinks are skipped without error", (t) => {
+test("broken symlinks are counted using their link metadata", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "dcs-sym-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -324,8 +324,10 @@ test("broken symlinks are skipped without error", (t) => {
   fs.writeFileSync(path.join(root, "app.js"), "hello");
 
   const result = analyze(root);
-  assert.equal(result.fileCount, 1);
-  assert.equal(result.totalSizeBytes, 5);
+  const linkSize = fs.lstatSync(path.join(root, "broken_link")).size;
+  assert.equal(result.fileCount, 2);
+  assert.equal(result.totalSizeBytes, 5 + linkSize);
+  assert.equal(result.topOffenders.find((entry) => entry.path === "broken_link").size, linkSize);
 });
 
 test("directory symlinks are counted as links instead of traversing their targets", (t) => {
