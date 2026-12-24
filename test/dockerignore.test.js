@@ -429,7 +429,7 @@ test("recursive directory and basename suggestions stay on segment boundaries", 
   assert.equal(result.reductionPercentage, 0);
 });
 
-test("later negation rules re-include nested paths inside ignored directories", (t) => {
+test("later negation rules cannot re-include nested paths inside ignored directories", (t) => {
   const dockerignore = "*\n!src/app.js\n";
   const result = analyzeTree(t, dockerignore, {
     "src/app.js": "A".repeat(12),
@@ -437,14 +437,14 @@ test("later negation rules re-include nested paths inside ignored directories", 
     "dist/output.bin": "D".repeat(80),
   });
 
-  assert.equal(result.fileCount, 2);
-  assert.equal(result.totalSizeBytes, dockerignore.length + 12);
-  assert.ok(result.topOffenders.some((entry) => entry.path === "src/app.js"));
+  assert.equal(result.fileCount, 1);
+  assert.equal(result.totalSizeBytes, dockerignore.length);
+  assert.ok(!result.topOffenders.some((entry) => entry.path === "src/app.js"));
   assert.ok(!result.topOffenders.some((entry) => entry.path === "src/ignored.js"));
   assert.ok(!result.topOffenders.some((entry) => entry.path === "dist"));
 });
 
-test("negation inside an explicitly ignored directory re-includes matching descendants", (t) => {
+test("negation inside an ignored directory cannot re-include matching descendants", (t) => {
   const dockerignore = "dist\n!dist/keep.txt\n";
   const result = analyzeTree(t, dockerignore, {
     "dist/keep.txt": "K".repeat(15),
@@ -452,13 +452,14 @@ test("negation inside an explicitly ignored directory re-includes matching desce
     "dist/sub/deep.txt": "Y".repeat(60),
   });
 
-  assert.equal(result.fileCount, 2);
-  assert.equal(result.totalSizeBytes, dockerignore.length + 15);
-  assert.ok(result.topOffenders.some((entry) => entry.path === "dist/keep.txt"));
+  assert.equal(result.fileCount, 1);
+  assert.equal(result.totalSizeBytes, dockerignore.length);
+  assert.ok(!result.topOffenders.some((entry) => entry.path.startsWith("dist")));
+  assert.ok(!result.topOffenders.some((entry) => entry.path === "dist/keep.txt"));
   assert.ok(!result.topOffenders.some((entry) => entry.path === "dist/drop.txt"));
 });
 
-test("recursive negation descends only into directories that can match it", (t) => {
+test("recursive negation cannot re-include paths inside ignored directories", (t) => {
   const dockerignore = "*\n!src/**/keep.txt\n";
   const result = analyzeTree(t, dockerignore, {
     "src/a/b/keep.txt": "K".repeat(18),
@@ -466,9 +467,9 @@ test("recursive negation descends only into directories that can match it", (t) 
     "other/keep.txt": "O".repeat(25),
   });
 
-  assert.equal(result.fileCount, 2);
-  assert.equal(result.totalSizeBytes, dockerignore.length + 18);
-  assert.ok(result.topOffenders.some((entry) => entry.path === "src/a/b/keep.txt"));
+  assert.equal(result.fileCount, 1);
+  assert.equal(result.totalSizeBytes, dockerignore.length);
+  assert.ok(!result.topOffenders.some((entry) => entry.path === "src/a/b/keep.txt"));
   assert.ok(!result.topOffenders.some((entry) => entry.path === "other/keep.txt"));
 });
 
