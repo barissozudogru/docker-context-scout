@@ -429,15 +429,6 @@ function walkDirectory(
     }
 
     if (item.isSymbolicLink()) {
-      try {
-        fs.statSync(fullPath);
-      } catch (err: unknown) {
-        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
-          continue;
-        }
-        throw err;
-      }
-
       // Docker sends symlinks as links, not as copies of their targets. Count
       // the link itself so an alias cannot inflate the context or make the
       // same files appear twice.
