@@ -532,3 +532,14 @@ test("overlapping file rule inside a root-anchored directory does not double-cou
   assert.equal(result.estimatedReducedSizeBytes, 100);
   assert.equal(result.reductionPercentage, 90);
 });
+
+test("rejects a negation marker without a pattern", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "dcs-invalid-ignore-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, ".dockerignore"), "!\n");
+
+  assert.throws(
+    () => analyze(root),
+    (error) => error instanceof Error && error.message === 'Invalid .dockerignore pattern: "!" has no pattern after negation'
+  );
+});
